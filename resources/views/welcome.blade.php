@@ -5,90 +5,120 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>LumiLang</title>
     
-    <!-- Esta línea agrega el logo a la pestaña del navegador -->
     <link rel="icon" href="{{ asset('img/LogoSinFondo.png') }}" type="image/png">
-    
     <link rel="stylesheet" href="css/bootstrap.min.css">
+    
+    <!-- 1. Librerías CSS de CodeMirror para el editor bonito -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/codemirror.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/theme/monokai.min.css">
+
+    <style>
+        /* Estilos para el nuevo editor */
+        .CodeMirror {
+            height: 400px;
+            border-radius: 5px;
+            font-size: 16px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        /* Esta es la clase que pinta el renglón de rojo */
+        .linea-error {
+            background-color: rgba(255, 0, 0, 0.3) !important;
+        }
+    </style>
 </head>
-<body>
-    <!-- Recuperamos el bg-primary para el fondo azul y centramos el contenido -->
-<header class="bg-primary p-2 shadow-sm d-flex justify-content-center align-items-center gap-3">
-    
-    <!-- 1. Primero las letras -->
+<body class="bg-light">
+
+<header class="bg-primary p-2 shadow-sm position-relative d-flex justify-content-center align-items-center gap-3">
     <img src="{{ asset('img/LetrasSinFondo.png') }}" alt="Texto LumiLang" style="height: 45px;">
-    
-    <!-- 2. Luego el logo del robot -->
     <img src="{{ asset('img/LogoSinFondo.png') }}" alt="Logo LumiLang" style="height: 60px;">
 
+    <a href="{{ route('manual') }}" target="_blank" class="btn btn-outline-light btn-sm position-absolute end-0 me-4">
+        Manual de Usuario
+    </a>
 </header>
-        <section>
-        <div class="row ms-4 me-4">
-            <div class="col-6 mt-2">
-                <form method="post" action="{{route('compilar')}}">
-                    @csrf
-                    <div class="position-relative">
-                        <textarea name="txtCodigo" id="txtCodigo" class="form-control" style="height: 400px; background-color:aqua; padding-bottom: 25px;">{{$codigo}}</textarea>
-                        
-                        <!-- Este es el indicador minimalista flotante -->
-                        <span id="indicadorLinea" style="position: absolute; bottom: 8px; right: 20px; font-size: 0.75rem; color: #6c757d; font-family: monospace; pointer-events: none; opacity: 0.8;">Linea actual: 1</span>
-                    </div>
-                    
-                    <div class="text-end mt-2">
-                        <button type="submit" class="btn btn-secondary">Compilar</button>
-                    </div>
-                </form>
-            </div>
-            <div class="col-6 mt-2">
-                <div class="overflow-auto" style="height:550px;"> 
-                    <table class="table table-bordered table-striped">
-                        <thead>
-                            <tr>
-                                <th>No</th>
-                                <th>Token</th>
-                                <th>Tipo</th>
-                                <th>Linea</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach ($tabla as $item)
-                                <tr>
-                                    <td>{{ $item['No'] }}</td>
-                                    <td>{{ $item['Token'] }}</td>
-                                    <td>{{ $item['Tipo'] }}</td>
-                                    <td>{{ $item['Linea'] }}</td>
-                                </tr>
-                            @endforeach
-                        </tbody>
-                    </table>
+
+<section class="mt-4">
+    <div class="row ms-4 me-4">
+        <!-- Columna del Editor -->
+        <div class="col-6 mt-2">
+            <form method="post" action="{{route('compilar')}}">
+                @csrf
+                <div>
+                    <!-- El textarea sigue aquí, pero CodeMirror lo ocultará y lo usará de base -->
+                    <textarea name="txtCodigo" id="txtCodigo">{{$codigo}}</textarea>
                 </div>
-            <div class="mt-2 alert alert-warning">
-                <div class="overflow-auto" style="height:200px;"> 
+                
+                <div class="text-end mt-3">
+                    <button type="submit" class="btn btn-secondary px-4 shadow-sm">Compilar Código</button>
+                </div>
+            </form>
+        </div>
+
+        <!-- Columna de Resultados -->
+        <div class="col-6 mt-2">
+            <div class="overflow-auto shadow-sm" style="height:400px; border-radius:5px;"> 
+                <table class="table table-bordered table-striped m-0">
+                    <thead class="table-dark">
+                        <tr>
+                            <th>No</th>
+                            <th>Token</th>
+                            <th>Tipo</th>
+                            <th>Linea</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach ($tabla as $item)
+                            <tr>
+                                <td>{{ $item['No'] }}</td>
+                                <td>{{ $item['Token'] }}</td>
+                                <td>
+                                    <!-- Un pequeño badge para que se vea más pro si es Reservada o Error -->
+                                    <span class="badge {{ $item['Tipo'] == 'No identificado' ? 'bg-danger' : 'bg-success' }}">
+                                        {{ $item['Tipo'] }}
+                                    </span>
+                                </td>
+                                <td>{{ $item['Linea'] }}</td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Caja de Errores -->
+            @if($errores != "")
+            <div class="mt-3 alert alert-danger shadow-sm border-0">
+                <h6 class="fw-bold"><i class="bi bi-exclamation-triangle"></i> Se encontraron errores de sintaxis:</h6>
+                <div class="overflow-auto" style="max-height:150px; font-family: monospace; font-size: 0.9em;"> 
                     {!! $errores !!}
                 </div>
             </div>
+            @endif
         </div>
-    </section>
-   <!-- metodo para ver el numero de linea en el textarea -->
-        <script source="js/bootstrap.min.js"></script>
-        <script>
-            const txtCodigo = document.getElementById('txtCodigo');
-            const indicadorLinea = document.getElementById('indicadorLinea');
+    </div>
+</section>
 
-            function actualizarLinea() {
-                // Obtenemos todo el texto desde el inicio hasta donde está parpadeando el cursor
-                const textoHastaCursor = txtCodigo.value.substring(0, txtCodigo.selectionStart);
-                
-                // Contamos cuántos saltos de línea (\n) hay en ese pedazo de texto
-                const lineaActual = textoHastaCursor.split('\n').length;
-                
-                // Actualizamos el número en el indicador
-                indicadorLinea.innerText = 'Linea Actual: ' + lineaActual;
-            }
+<!-- 2. Scripts de CodeMirror -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/codemirror.min.js"></script>
+<script>
+    // Convertimos tu viejo textarea en un editor pro
+    var editor = CodeMirror.fromTextArea(document.getElementById("txtCodigo"), {
+        lineNumbers: true,      // ¡Aquí se activan los números de renglón!
+        theme: "monokai",       // Le puse tema oscuro, se ve muy bien
+        mode: "javascript"      // Usamos esto temporalmente para que le dé algo de color al texto
+    });
 
-            // Escuchamos los eventos para que se actualice al teclear, hacer clic o moverse con las flechas
-            txtCodigo.addEventListener('keyup', actualizarLinea);
-            txtCodigo.addEventListener('click', actualizarLinea);
-            txtCodigo.addEventListener('input', actualizarLinea);
-        </script>
+    // 3. Lógica para pintar de rojo las líneas con errores
+    // Recibimos el arreglo de PHP usando json
+    // 1. Metemos la variable de Laravel entre comillas para que VS Code no llore
+    var datosCrudos = '{!! json_encode($lineasError ?? []) !!}';
+    
+    // 2. Lo convertimos a un arreglo real de JavaScript
+    var lineasConError = JSON.parse(datosCrudos);
+    
+    lineasConError.forEach(function(linea) {
+        // CodeMirror cuenta los renglones desde el 0, por eso le restamos 1
+        editor.addLineClass(linea - 1, 'background', 'linea-error');
+    });
+</script>
 </body>
 </html>

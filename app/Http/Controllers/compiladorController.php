@@ -12,7 +12,6 @@ class compiladorController extends Controller
         $codigo = $r->input('txtCodigo');
         
         if ($codigo) {
-            
             $lineas = explode("\n", $codigo);
             $numeroDeToken = 1; 
             
@@ -25,7 +24,6 @@ class compiladorController extends Controller
                 
                 for($i=0; $i < count($tokens); $i++){
                     $tipo = $this->Reservadas($tokens[$i]);
-                    
                     if($tipo == "") $tipo = $this->Identificadores($tokens[$i]); 
                     if($tipo == "") $tipo = $this->Expresiones($tokens[$i]);
                     if($tipo == "") $tipo = $this->Cadenas($tokens[$i]);
@@ -43,9 +41,13 @@ class compiladorController extends Controller
         }
         
         $tablaParaSintactico = $tabla->where('Tipo', '!=', 'Comentario')->values();
-        $errores = $this->Sintactico($tablaParaSintactico);
         
-        return view('welcome', compact("tabla", "codigo", "errores"));
+        // Cambio aquí: Recibimos tanto el texto de errores como el arreglo de líneas
+        $resultadoSintactico = $this->Sintactico($tablaParaSintactico);
+        $errores = $resultadoSintactico['errores'];
+        $lineasError = $resultadoSintactico['lineas']; // Lista de números de línea
+        
+        return view('welcome', compact("tabla", "codigo", "errores", "lineasError"));
     }
           
     public function Reservadas($token)
@@ -101,7 +103,9 @@ class compiladorController extends Controller
 
     public function Sintactico($tabla)
     {
-        $error = "";
+       $errorGeneral = "";
+        $lineasError = []; // Aquí guardaremos los números de línea que fallaron
+
         for ($i=0; $i < count($tabla); $i++) {
             $tkn = $tabla[$i]["Token"];
             $linea = $tabla[$i]["Linea"];
@@ -109,20 +113,36 @@ class compiladorController extends Controller
             $tipoSig = isset($tabla[$i+1]) ? $tabla[$i+1]["Tipo"] : "";
             $tipoSig2 = isset($tabla[$i+2]) ? $tabla[$i+2]["Tipo"] : "";
 
-            $error = $error . $this->GiroIzq($tkn, $tipoSig, $linea);
-            $error = $error . $this->Avanzar($tkn, $tipoSig, $linea);
-            $error = $error . $this->Retroceder($tkn, $tipoSig, $linea);
-            $error = $error . $this->GirarDer($tkn, $tipoSig, $linea);
-            $error = $error . $this->BrazoIzq($tkn, $tipoSig, $linea);
-            $error = $error . $this->BrazoDer($tkn, $tipoSig, $linea);
-            $error = $error . $this->Esperar($tkn, $tipoSig, $linea);
-            $error = $error . $this->Hablar($tkn, $tipoSig, $linea);
-            $error = $error . $this->Detener($tkn, $tipoSig, $linea);
-            $error = $error . $this->Cara($tkn, $tipoSig, $linea);
-            $error = $error . $this->Si($tkn, $tipoSig, $tipoSig2, $linea);
-            $error = $error . $this->Repetir($tkn, $tipoSig, $tipoSig2, $linea, $tabla, $i);
+            // Revisamos los errores de ESTE token específico
+            $errorToken = "";
+            $errorToken .= $this->GiroIzq($tkn, $tipoSig, $linea);
+            $errorToken .= $this->Avanzar($tkn, $tipoSig, $linea);
+            $errorToken .= $this->Retroceder($tkn, $tipoSig, $linea);
+            $errorToken .= $this->GirarDer($tkn, $tipoSig, $linea);
+            $errorToken .= $this->BrazoIzq($tkn, $tipoSig, $linea);
+            $errorToken .= $this->BrazoDer($tkn, $tipoSig, $linea);
+            $errorToken .= $this->Esperar($tkn, $tipoSig, $linea);
+            $errorToken .= $this->Hablar($tkn, $tipoSig, $linea);
+            $errorToken .= $this->Detener($tkn, $tipoSig, $linea);
+            $errorToken .= $this->Cara($tkn, $tipoSig, $linea);
+            $errorToken .= $this->Si($tkn, $tipoSig, $tipoSig2, $linea);
+            $errorToken .= $this->Repetir($tkn, $tipoSig, $tipoSig2, $linea, $tabla, $i);
+
+            // Si este token generó un error, lo sumamos y guardamos su línea
+            if ($errorToken != "") {
+                $errorGeneral .= $errorToken;
+                // Evitamos guardar líneas repetidas
+                if (!in_array($linea, $lineasError)) {
+                    $lineasError[] = $linea; 
+                }
+            }
         }
-        return $error;
+        
+        // Retornamos ambas cosas usando un arreglo asociativo
+        return [
+            'errores' => $errorGeneral,
+            'lineas' => $lineasError
+        ];
     }
 
     public function GiroIzq($token, $tipo, $linea) {
